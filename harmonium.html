@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lid Harmonium</title>
+<style>
+  :root {
+    --wood: #2a1810; --wood2: #3b2418; --wood3: #4d2f1f; --edge: #6b4630;
+    --cream: #f3e6c8; --muted: #b49d82; --brass: #d4a35a; --brass-hi: #f0c674;
+    --ivory: #f8f1e1; --ivory-down: #e2c48e; --ebony: #1b120d; --ebony-down: #6b4a2a;
+    --warn: #e08a5f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(ellipse at top, #3a2216, #140b07 75%);
+    color: var(--cream); font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    user-select: none;
+  }
+  header {
+    width: 100%; max-width: 1120px; padding: 20px 24px 10px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; font-size: 30px; margin: 0; }
+  h1 span { color: var(--brass); }
+  .hint { color: var(--muted); font-size: 13px; }
+  main { width: 100%; max-width: 1120px; padding: 0 24px 28px; display: grid; gap: 16px; }
+  .panel {
+    background: linear-gradient(180deg, var(--wood3), var(--wood2));
+    border: 1px solid var(--edge); border-radius: 10px; padding: 14px 16px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 6px 18px rgba(0,0,0,.35);
+  }
+  .top { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 16px; }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 8px; }
+  .big { font-family: Georgia, serif; font-size: 26px; }
+  .row { display: flex; align-items: center; gap: 14px; }
+
+  /* Bellows */
+  #bellows-svg { width: 90px; height: 96px; flex: none; }
+  .meter { height: 10px; border-radius: 5px; background: rgba(0,0,0,.35); overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--brass), var(--brass-hi)); }
+  .low .meter > div { background: var(--warn); }
+
+  /* Lid */
+  #lid-svg { width: 150px; height: 96px; flex: none; }
+  .motion { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .motion .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(0,0,0,.35); position: relative; overflow: hidden; }
+  .motion .bar > div { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--brass-hi); }
+
+  /* Camera + settings */
+  .cam { display: flex; gap: 12px; }
+  .cam-view { position: relative; width: 128px; height: 72px; flex: none; border-radius: 6px; overflow: hidden; background: #000; border: 1px solid var(--edge); }
+  .cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .85; }
+  .cam-view .off[hidden] { display: none; }
+  .cam-view .off { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); text-align: center; padding: 6px; }
+  .settings { display: grid; gap: 6px; font-size: 13px; flex: 1; min-width: 0; }
+  .settings label { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .settings input[type=range] { width: 110px; accent-color: var(--brass); }
+  .settings select { background: var(--wood); color: var(--cream); border: 1px solid var(--edge); border-radius: 4px; padding: 2px 4px; font: inherit; }
+  .settings input[type=checkbox] { accent-color: var(--brass); }
+  #cam-status { font-size: 12px; color: var(--muted); }
+  #cam-status.bad { color: var(--warn); }
+
+  /* Stops */
+  .stops { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .stop {
+    font: inherit; font-size: 13px; color: var(--cream); cursor: pointer;
+    background: radial-gradient(circle at 50% 35%, #5c3a26, #2a1810);
+    border: 1px solid var(--edge); border-radius: 999px; padding: 7px 14px;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .stop::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #3a2418; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+  .stop[aria-pressed=true] { border-color: var(--brass); }
+  .stop[aria-pressed=true]::before { background: var(--brass-hi); box-shadow: 0 0 8px var(--brass); }
+  .stop:focus-visible, .step button:focus-visible, #start:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 2px; }
+  .sep { width: 1px; align-self: stretch; background: var(--edge); margin: 0 4px; }
+  .step { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .step button {
+    width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 15px;
+    color: var(--cream); background: var(--wood); border: 1px solid var(--edge);
+  }
+  .step output { min-width: 34px; text-align: center; font-family: Georgia, serif; font-size: 16px; color: var(--brass-hi); }
+  kbd { font: 11px Consolas, monospace; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--edge); background: var(--wood); color: var(--muted); }
+
+  /* Keyboard */
+  .keyboard-wrap { padding: 18px 18px 14px; }
+  .keyboard { position: relative; display: flex; height: 210px; }
+  .key { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; touch-action: none; }
+  .white {
+    flex: 1; margin: 0 2px; border-radius: 0 0 6px 6px; padding-bottom: 10px;
+    background: linear-gradient(180deg, #e9dcc0, var(--ivory) 12%);
+    color: #4a3322; box-shadow: 0 4px 0 #b9a27c, 0 6px 8px rgba(0,0,0,.4);
+  }
+  .white.down { background: var(--ivory-down); box-shadow: 0 1px 0 #b9a27c; transform: translateY(3px); }
+  .black {
+    position: absolute; top: 0; width: 5.2%; height: 60%; z-index: 2; border-radius: 0 0 5px 5px; padding-bottom: 8px;
+    background: linear-gradient(180deg, #000, var(--ebony) 85%, #3a271b); color: #d9c8a8;
+    box-shadow: 0 3px 0 #000, 0 5px 6px rgba(0,0,0,.5);
+  }
+  .black.down { background: var(--ebony-down); transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+  .key .note { font-family: Georgia, serif; font-size: 15px; }
+  .black .note { font-size: 12px; }
+  .key .kb { font: 11px Consolas, monospace; opacity: .6; margin-top: 2px; }
+  .keyboard.mute .key.down { filter: saturate(.3) brightness(.85); }
+  #status { margin-top: 12px; text-align: center; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  #status.warn { color: var(--warn); }
+
+  /* Start overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(12,6,3,.82); backdrop-filter: blur(3px);
+  }
+  #overlay .card { max-width: 480px; padding: 26px 28px; text-align: center; }
+  #overlay h2 { font-family: Georgia, serif; font-weight: normal; font-size: 24px; margin: 0 0 10px; }
+  #overlay p { color: var(--muted); margin: 0 0 12px; }
+  #start {
+    margin-top: 8px; font: inherit; font-size: 16px; cursor: pointer; padding: 11px 26px; border-radius: 8px;
+    color: var(--wood); background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border: 0; font-weight: 600;
+  }
+  @media (prefers-reduced-motion: reduce) { .meter > div, .key { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div id="overlay">
+  <div class="panel card">
+    <h2>Lid Harmonium</h2>
+    <p>Hold keys to choose notes. Pump air by <b>nudging your laptop lid down</b>, then letting it back up, like the bellows of a real harmonium.</p>
+    <p>The webcam in your lid watches how the picture moves to sense the lid. The video stays on this page and is never saved or sent anywhere.</p>
+    <p>No webcam? Hold <kbd>Space</kbd> to pump instead.</p>
+    <button id="start">Start playing</button>
+  </div>
+</div>
+
+<header>
+  <h1>Lid <span>Harmonium</span></h1>
+  <div class="hint">Keys <kbd>A</kbd>–<kbd>'</kbd> play · nudge lid down to pump · <kbd>Space</kbd> pumps too · <kbd>Z</kbd>/<kbd>X</kbd> octave</div>
+</header>
+
+<main>
+  <section class="top">
+    <div class="panel" id="bellows-panel">
+      <div class="label">Bellows</div>
+      <div class="row">
+        <svg id="bellows-svg" viewBox="0 0 90 96" aria-hidden="true">
+          <rect x="8" y="84" width="74" height="8" rx="2" fill="#6b4630"/>
+          <polyline id="folds" fill="none" stroke="#d4a35a" stroke-width="2.5" stroke-linejoin="round" points=""/>
+          <rect id="bellows-top" x="8" y="10" width="74" height="8" rx="2" fill="#6b4630"/>
+        </svg>
+        <div style="flex:1">
+          <div class="big" id="air-pct">0%</div>
+          <div class="hint" id="air-hint">Empty — pump to play</div>
+        </div>
+      </div>
+      <div class="meter"><div id="air-fill"></div></div>
+    </div>
+
+    <div class="panel">
+      <div class="label">Lid</div>
+      <div class="row">
+        <svg id="lid-svg" viewBox="0 0 150 96" aria-hidden="true">
+          <line x1="75" y1="84" x2="145" y2="84" stroke="#b49d82" stroke-width="6" stroke-linecap="round"/>
+          <line id="lid-line" x1="75" y1="84" x2="51" y2="18" stroke="#f3e6c8" stroke-width="5" stroke-linecap="round"/>
+          <circle id="lid-cam" cx="51" cy="18" r="3.5" fill="#d4a35a"/>
+          <circle cx="75" cy="84" r="4" fill="#d4a35a"/>
+        </svg>
+        <div>
+          <div class="big" id="lid-angle">—</div>
+          <div class="hint">estimated angle</div>
+        </div>
+      </div>
+      <div class="motion"><span>open</span><div class="bar"><div id="motion-fill"></div></div><span>close</span></div>
+    </div>
+
+    <div class="panel">
+      <div class="label">Lid sensing (webcam)</div>
+      <div class="cam">
+        <div class="cam-view">
+          <video id="video" playsinline muted></video>
+          <div class="off" id="cam-off">Camera off</div>
+        </div>
+        <div class="settings">
+          <label>Sensitivity <input type="range" id="sens" min="0.5" max="3" step="0.1" value="1.4"></label>
+          <label>Pump when lid
+            <select id="pump-mode">
+              <option value="close">closes</option>
+              <option value="both">moves either way</option>
+            </select>
+          </label>
+          <label>Camera <select id="cam-select" style="max-width:150px"><option value="">—</option></select></label>
+          <label>Flip direction <input type="checkbox" id="invert"></label>
+          <div id="cam-status">Not started</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel stops" aria-label="Stops">
+    <button class="stop" data-stop="bass" aria-pressed="false">Bass</button>
+    <button class="stop" data-stop="main" aria-pressed="true">Main</button>
+    <button class="stop" data-stop="octave" aria-pressed="false">Octave</button>
+    <button class="stop" data-stop="musette" aria-pressed="true">Musette</button>
+    <button class="stop" data-stop="drone" aria-pressed="false">Drone (Sa + Pa)</button>
+    <span class="sep"></span>
+    <span class="step">Octave <button id="oct-down" aria-label="Octave down">−</button><output id="oct-out">0</output><button id="oct-up" aria-label="Octave up">+</button></span>
+    <span class="step">Key <button id="tr-down" aria-label="Transpose down">−</button><output id="tr-out">C</output><button id="tr-up" aria-label="Transpose up">+</button></span>
+    <button class="stop" id="names" aria-pressed="false">Sargam names</button>
+  </section>
+
+  <section class="panel keyboard-wrap">
+    <div class="keyboard" id="keyboard"></div>
+    <div id="status">Press <b>Start playing</b> to begin.</div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- Constants ---------- */
+const KEY_CODES  = ['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon','Quote'];
+const KEY_LABELS = ['A','W','S','E','D','F','T','G','Y','H','U','J','K','O','L','P',';',"'"];
+const WESTERN = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const SARGAM  = ['Sa','re','Re','ga','Ga','Ma','Ma′','Pa','dha','Dha','ni','Ni'];
+const BLACK = new Set([1,3,6,8,10]);
+const C4 = 261.6256;
+
+/* ---------- State ---------- */
+const saved = JSON.parse(localStorage.getItem('lid-harmonium') || '{}');
+const state = {
+  air: 0, level: 0,
+  octave: saved.octave ?? 0, transpose: saved.transpose ?? 0,
+  sargam: saved.sargam ?? false,
+  stops: Object.assign({ bass: false, main: true, octave: false, musette: true, drone: false }, saved.stops),
+  sens: saved.sens ?? 1.4, pumpMode: saved.pumpMode ?? 'close', invert: saved.invert ?? false,
+  spaceHeld: false,
+  held: new Map(),          // id -> voice
+  lidAngle: 110, lidVel: 0, pendingClose: 0, camOk: false,
+};
+const save = () => localStorage.setItem('lid-harmonium', JSON.stringify({
+  octave: state.octave, transpose: state.transpose, sargam: state.sargam, stops: state.stops,
+  sens: state.sens, pumpMode: state.pumpMode, invert: state.invert, camId: saved.camId }));
+
+const $ = id => document.getElementById(id);
+
+/* ---------- Keyboard UI ---------- */
+const keyEls = [];
+(function buildKeyboard() {
+  const kb = $('keyboard');
+  const whites = KEY_CODES.filter((_, i) => !BLACK.has(i % 12)).length;
+  let wi = 0;
+  KEY_CODES.forEach((code, i) => {
+    const el = document.createElement('div');
+    const black = BLACK.has(i % 12);
+    el.className = 'key ' + (black ? 'black' : 'white');
+    el.innerHTML = `<span class="note"></span><span class="kb">${KEY_LABELS[i]}</span>`;
+    if (black) el.style.left = `calc(${(wi / whites) * 100}% - 2.6%)`;
+    else wi++;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); noteOn(i); });
+    const up = () => noteOff(i);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    kb.appendChild(el);
+    keyEls[i] = el;
+  });
+})();
+
+function noteName(i) {
+  if (state.sargam) {
+    const n = SARGAM[i % 12];
+    return i >= 12 ? n + '\u0307' : n;   // dot above marks upper octave
+  }
+  return WESTERN[(i + state.transpose + 120) % 12];
+}
+function refreshLabels() {
+  keyEls.forEach((el, i) => el.querySelector('.note').textContent = noteName(i));
+  $('oct-out').textContent = (state.octave > 0 ? '+' : '') + state.octave;
+  $('tr-out').textContent = WESTERN[(state.transpose + 120) % 12];
+  $('names').setAttribute('aria-pressed', state.sargam);
+  document.querySelectorAll('[data-stop]').forEach(b => b.setAttribute('aria-pressed', state.stops[b.dataset.stop]));
+}
+
+/* ---------- Audio ---------- */
+let ctx, reedWave, voiceBus, lowpass, airGain, noiseGain;
+
+function makeReedWave(ac) {
+  // Free-reed spectrum: rich harmonics with a nasal bump around the 5th–7th partial.
+  const N = 48, real = new Float32Array(N), imag = new Float32Array(N);
+  for (let n = 1; n < N; n++) {
+    const formant = 1 + 0.7 * Math.exp(-((n - 6) ** 2) / 6);
+    imag[n] = formant / Math.pow(n, 0.9) * (n % 2 ? 1 : 0.75);
+  }
+  return ac.createPeriodicWave(real, imag);
+}
+
+function initAudio() {
+  if (ctx) return;
+  ctx = new AudioContext();
+  reedWave = makeReedWave(ctx);
+
+  voiceBus = ctx.createGain(); voiceBus.gain.value = 1;
+  const body = ctx.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 1100; body.Q.value = 0.9; body.gain.value = 4;
+  lowpass = ctx.createBiquadFilter(); lowpass.type = 'lowpass'; lowpass.frequency.value = 800; lowpass.Q.value = 0.5;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
+  airGain = ctx.createGain(); airGain.gain.value = 0;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
+  const out = ctx.createGain(); out.gain.value = 0.9;
+  voiceBus.connect(body).connect(lowpass).connect(hp).connect(airGain).connect(comp).connect(out).connect(ctx.destination);
+
+  // Soft "whoosh" of air while pumping
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+  const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 0.7;
+  noiseGain = ctx.createGain(); noiseGain.gain.value = 0;
+  noise.connect(nf).connect(noiseGain).connect(comp);
+  noise.start();
+}
+
+function freqFor(i, octShift = 0) {
+  return C4 * Math.pow(2, (i + state.transpose + 12 * (state.octave + octShift)) / 12);
+}
+
+function createVoice(semi, octShift = 0) {
+  const t = ctx.currentTime;
+  const g = ctx.createGain(); g.gain.value = 0;
+  g.connect(voiceBus);
+  const oscs = [];
+  const add = (freq, detuneCents, level) => {
+    const o = ctx.createOscillator(); o.setPeriodicWave(reedWave);
+    o.frequency.value = freq; o.detune.value = detuneCents;
+    const og = ctx.createGain(); og.gain.value = level;
+    o.connect(og).connect(g); o.start(t);
+    oscs.push(o);
+  };
+  const f = freqFor(semi, octShift);
+  const s = state.stops;
+  if (s.main || (!s.bass && !s.octave)) {
+    add(f, 0, 0.5);
+    add(f, s.musette ? 9 : 1.5, 0.5);        // second reed set: musette = audible beating
+  }
+  if (s.bass)   add(f / 2, -2, 0.55);
+  if (s.octave) add(f * 2, 3, 0.3);
+  g.gain.setTargetAtTime(0.16, t, 0.012);   // reeds speak quickly
+  return { g, oscs, reeds: oscs.length };
+}
+
+function releaseVoice(v) {
+  const t = ctx.currentTime;
+  v.g.gain.cancelScheduledValues(t);
+  v.g.gain.setTargetAtTime(0, t, 0.035);
+  v.oscs.forEach(o => o.stop(t + 0.35));
+}
+
+function noteOn(i) {
+  if (!ctx || state.held.has(i)) return;
+  state.held.set(i, createVoice(i));
+  keyEls[i].classList.add('down');
+}
+function noteOff(i) {
+  const v = state.held.get(i);
+  if (!v) return;
+  releaseVoice(v);
+  state.held.delete(i);
+  keyEls[i].classList.remove('down');
+}
+function allNotesOff() { [...state.held.keys()].forEach(k => typeof k === 'number' ? noteOff(k) : null); }
+
+function setDrone(on) {
+  ['drone-sa', 'drone-pa'].forEach(k => { const v = state.held.get(k); if (v) { releaseVoice(v); state.held.delete(k); } });
+  if (on && ctx) {
+    state.held.set('drone-sa', createVoice(0, -1));
+    state.held.set('drone-pa', createVoice(7, -1));
+  }
+}
+
+// Rebuild sounding notes after a stop/octave/key change
+function retune() {
+  if (!ctx) return;
+  for (const [k, v] of [...state.held]) {
+    if (typeof k !== 'number') continue;
+    releaseVoice(v);
+    state.held.set(k, createVoice(k));
+  }
+  setDrone(state.stops.drone);
+}
+
+/* ---------- Webcam lid sensing ----------
+   The webcam is mounted in the lid. When the lid closes, the camera tilts down
+   and the whole picture slides up. We track that vertical slide between frames
+   using a row-brightness profile, which ignores sideways movement. */
+const CW = 320, CH = 180, MAX_SHIFT = 22, V_FOV = 42;   // typical laptop webcam vertical field of view (degrees)
+const camCanvas = document.createElement('canvas'); camCanvas.width = CW; camCanvas.height = CH;
+const camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+let prevProfile = null;
+
+function rowProfile(img) {
+  const p = new Float32Array(CH);
+  for (let y = 0; y < CH; y++) {
+    let s = 0, o = y * CW * 4;
+    for (let x = 0; x < CW; x += 2, o += 8) s += img[o] * 0.3 + img[o + 1] * 0.59 + img[o + 2] * 0.11;
+    p[y] = s / (CW / 2);
+  }
+  // Use the vertical gradient, normalized, so exposure changes don't count as motion
+  const g = new Float32Array(CH - 1);
+  let mean = 0;
+  for (let y = 0; y < CH - 1; y++) { g[y] = p[y + 1] - p[y]; mean += g[y]; }
+  mean /= g.length;
+  let v = 0;
+  for (let y = 0; y < g.length; y++) { g[y] -= mean; v += g[y] * g[y]; }
+  const sd = Math.sqrt(v / g.length);
+  if (sd < 0.15) return { g, flat: true };
+  for (let y = 0; y < g.length; y++) g[y] /= sd;
+  return { g, flat: false };
+}
+
+// Returns how many pixels the picture moved up (positive) from prev to cur, or null if unsure.
+function estimateShift(prev, cur) {
+  const L = cur.length, costs = [];
+  for (let s = -MAX_SHIFT; s <= MAX_SHIFT; s++) {
+    let c = 0, n = 0;
+    for (let y = MAX_SHIFT; y < L - MAX_SHIFT; y++) { c += Math.abs(cur[y] - prev[y + s]); n++; }
+    costs.push(c / n);
+  }
+  let bi = 0;
+  for (let i = 1; i < costs.length; i++) if (costs[i] < costs[bi]) bi = i;
+  const avg = costs.reduce((a, b) => a + b, 0) / costs.length;
+  if ((avg - costs[bi]) / avg < 0.12) return null;            // no clear match
+  let sub = 0;
+  if (bi > 0 && bi < costs.length - 1) {
+    const a = costs[bi - 1], b = costs[bi], c = costs[bi + 1], den = a - 2 * b + c;
+    if (den > 1e-9) sub = 0.5 * (a - c) / den;
+  }
+  return bi - MAX_SHIFT + sub;
+}
+
+function processFrame(video) {
+  camCtx.drawImage(video, 0, 0, CW, CH);
+  const prof = rowProfile(camCtx.getImageData(0, 0, CW, CH).data);
+  if (prof.flat) { prevProfile = null; setCamStatus('Too dark or plain to track — add light or face a busier scene', true); return; }
+  if (prevProfile) {
+    const shift = estimateShift(prevProfile, prof.g);
+    if (shift !== null && Math.abs(shift) > 0.3) {
+      const deg = shift * (V_FOV / CH) * (state.invert ? -1 : 1);   // + = lid closing
+      state.pendingClose += deg;
+      state.lidAngle = Math.min(160, Math.max(15, state.lidAngle - deg));
+    }
+    setCamStatus('Tracking lid movement', false);
+  }
+  prevProfile = prof.g;
+}
+
+let lastStatus = '';
+function setCamStatus(text, bad) {
+  if (text === lastStatus) return;
+  lastStatus = text;
+  const el = $('cam-status'); el.textContent = text; el.classList.toggle('bad', bad);
+}
+
+// Virtual cameras (screen-share, OBS, etc.) don't move with the lid, so avoid them.
+const VIRTUAL_CAM = /virtual|eshare|obs|snap ?camera|manycam|xsplit|droidcam|nvidia broadcast|ndi/i;
+let camStream = null, camLoopStarted = false;
+
+async function openCamera(deviceId) {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  const video = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 } };
+  if (deviceId) video.deviceId = { exact: deviceId };
+  camStream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+  $('video').srcObject = camStream;
+  await $('video').play();
+  prevProfile = null;
+  return camStream.getVideoTracks()[0];
+}
+
+async function fillCameraList(currentId) {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = $('cam-select');
+  sel.innerHTML = '';
+  cams.forEach((c, i) => {
+    const o = document.createElement('option');
+    o.value = c.deviceId; o.textContent = c.label || `Camera ${i + 1}`;
+    sel.appendChild(o);
+  });
+  sel.value = currentId;
+  return cams;
+}
+
+async function startCamera() {
+  const video = $('video');
+  try {
+    let track = await openCamera(saved.camId || null).catch(() => openCamera(null));
+    let id = track.getSettings().deviceId;
+    const cams = await fillCameraList(id);
+    // If we landed on a virtual camera and nothing was chosen before, switch to a real one
+    if (!saved.camId && VIRTUAL_CAM.test(track.label)) {
+      const real = cams.find(c => !VIRTUAL_CAM.test(c.label));
+      if (real) { track = await openCamera(real.deviceId); id = real.deviceId; $('cam-select').value = id; }
+    }
+    $('cam-off').hidden = true;
+    state.camOk = true;
+    setCamStatus('Tracking lid movement', false);
+    if (camLoopStarted) return;
+    camLoopStarted = true;
+    const loop = () => { processFrame(video); video.requestVideoFrameCallback(loop); };
+    if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(loop);
+    else { let t = -1; (function poll() { if (video.currentTime !== t) { t = video.currentTime; processFrame(video); } requestAnimationFrame(poll); })(); }
+  } catch (err) {
+    $('cam-off').textContent = 'No camera';
+    setCamStatus(err && err.name === 'NotAllowedError'
+      ? 'Camera blocked — allow it in the address bar, or hold Space to pump'
+      : err && err.name === 'NotReadableError'
+      ? 'Camera is busy — close other apps using it (Teams, Zoom, Camera app)'
+      : 'No webcam found — hold Space to pump', true);
+  }
+}
+
+$('cam-select').onchange = async () => {
+  const id = $('cam-select').value;
+  $('cam-select').blur();
+  saved.camId = id; save();
+  try { await openCamera(id); setCamStatus('Tracking lid movement', false); }
+  catch { setCamStatus('Couldn’t open that camera — try another', true); }
+};
+
+/* ---------- Bellows physics + UI loop ---------- */
+const AIR_PER_DEGREE = 0.018;   // air added per degree of lid travel (× sensitivity)
+const SPACE_PUMP = 0.9;         // air per second while Space is held
+const LEAK = 0.03, PER_REED_SET = 0.022;
+let lastT = performance.now();
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+
+  // Gather lid travel since last frame
+  const d = state.pendingClose; state.pendingClose = 0;
+  state.lidVel = state.lidVel * 0.8 + (d / Math.max(dt, 1e-3)) * 0.2;
+  const travel = state.pumpMode === 'both' ? Math.abs(d) : Math.max(0, d);
+  let pump = travel * AIR_PER_DEGREE * state.sens;
+  if (state.spaceHeld) pump += SPACE_PUMP * dt;
+
+  // Sounding reeds use up air
+  let reeds = 0;
+  for (const v of state.held.values()) reeds += v.reeds;
+  state.air = Math.min(1, Math.max(0, state.air + pump - (LEAK + PER_REED_SET * reeds) * dt));
+
+  // A reservoir keeps the tone steady until it's nearly empty
+  const target = Math.min(1, state.air / 0.3);
+  state.level += (target - state.level) * Math.min(1, dt * 12);
+
+  if (ctx) {
+    const t = ctx.currentTime;
+    airGain.gain.setTargetAtTime(state.level * state.level, t, 0.03);
+    lowpass.frequency.setTargetAtTime(600 + 5200 * state.level, t, 0.05);
+    const pumpRate = Math.min(1, (pump / Math.max(dt, 1e-3)) / 1.5);
+    noiseGain.gain.setTargetAtTime(0.025 * pumpRate, t, 0.05);
+  }
+  drawUI(reeds);
+  requestAnimationFrame(frame);
+}
+
+function drawUI(reeds) {
+  const pct = Math.round(state.air * 100);
+  $('air-pct').textContent = pct + '%';
+  $('air-fill').style.width = pct + '%';
+  $('bellows-panel').classList.toggle('low', state.air < 0.15);
+  $('air-hint').textContent = state.air < 0.02 ? 'Empty — pump to play'
+    : state.air < 0.15 ? 'Running low — keep pumping'
+    : reeds ? 'Sounding' : 'Air stored';
+
+  // Bellows folds stretch with air
+  const top = 76 - state.air * 62, folds = 5, pts = [];
+  for (let i = 0; i <= folds * 2; i++) {
+    const y = top + 8 + (84 - top - 8) * (i / (folds * 2));
+    pts.push(`${i % 2 ? 14 : 76},${y.toFixed(1)}`);
+  }
+  $('folds').setAttribute('points', pts.join(' '));
+  $('bellows-top').setAttribute('y', top.toFixed(1));
+
+  // Lid side view
+  if (state.camOk) {
+    const a = state.lidAngle * Math.PI / 180, L = 70;   // hinge at (75,84), base runs right
+    const x = 75 + L * Math.cos(a), y = 84 - L * Math.sin(a);
+    $('lid-line').setAttribute('x2', x.toFixed(1)); $('lid-line').setAttribute('y2', y.toFixed(1));
+    $('lid-cam').setAttribute('cx', x.toFixed(1)); $('lid-cam').setAttribute('cy', y.toFixed(1));
+    $('lid-angle').textContent = '≈ ' + Math.round(state.lidAngle) + '°';
+  }
+  const m = Math.max(-1, Math.min(1, state.lidVel / 60)), mf = $('motion-fill');
+  mf.style.left = (m >= 0 ? 50 : 50 + m * 50) + '%';
+  mf.style.width = Math.abs(m) * 50 + '%';
+
+  const st = $('status');
+  if (!ctx) return;
+  const playing = [...state.held.keys()].some(k => typeof k === 'number') || state.stops.drone;
+  $('keyboard').classList.toggle('mute', state.level < 0.05);
+  if (playing && state.level < 0.05) { st.textContent = 'No air in the bellows — nudge the lid down (or hold Space) to sound the reeds'; st.classList.add('warn'); }
+  else { st.textContent = state.camOk ? 'Hold notes, then rock the lid down and up a few degrees to keep air flowing.' : 'Hold notes and hold Space to pump air.'; st.classList.remove('warn'); }
+}
+
+/* ---------- Input ---------- */
+window.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('select, input')) return;
+  if (e.code === 'Space') { e.preventDefault(); state.spaceHeld = true; return; }
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = KEY_CODES.indexOf(e.code);
+  if (i >= 0) { e.preventDefault(); noteOn(i); return; }
+  if (e.code === 'KeyZ') changeOctave(-1);
+  if (e.code === 'KeyX') changeOctave(1);
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') { state.spaceHeld = false; return; }
+  const i = KEY_CODES.indexOf(e.code);
+  if (i >= 0) noteOff(i);
+});
+window.addEventListener('blur', () => { state.spaceHeld = false; allNotesOff(); });
+
+function changeOctave(d) { state.octave = Math.max(-2, Math.min(1, state.octave + d)); refreshLabels(); retune(); save(); }
+function changeKey(d) { state.transpose = ((state.transpose + d) % 12 + 12) % 12; if (state.transpose > 6) state.transpose -= 12; refreshLabels(); retune(); save(); }
+$('oct-down').onclick = () => changeOctave(-1);
+$('oct-up').onclick = () => changeOctave(1);
+$('tr-down').onclick = () => changeKey(-1);
+$('tr-up').onclick = () => changeKey(1);
+$('names').onclick = () => { state.sargam = !state.sargam; refreshLabels(); save(); };
+document.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => {
+  const k = b.dataset.stop;
+  state.stops[k] = !state.stops[k];
+  refreshLabels();
+  if (k === 'drone') setDrone(state.stops.drone); else retune();
+  save();
+});
+// Buttons shouldn't keep focus, or Space would click them instead of pumping
+document.querySelectorAll('button').forEach(b => b.addEventListener('mouseup', () => b.blur()));
+
+const sens = $('sens'), mode = $('pump-mode'), inv = $('invert');
+sens.value = state.sens; mode.value = state.pumpMode; inv.checked = state.invert;
+sens.oninput = () => { state.sens = +sens.value; save(); };
+mode.onchange = () => { state.pumpMode = mode.value; mode.blur(); save(); };
+inv.onchange = () => { state.invert = inv.checked; inv.blur(); save(); };
+
+$('start').onclick = async () => {
+  initAudio();
+  await ctx.resume();
+  $('overlay').remove();
+  state.air = 0.7;   // start with some air so the first notes sound right away
+  setDrone(state.stops.drone);
+  setCamStatus('Starting camera…', false);
+  startCamera();
+};
+
+refreshLabels();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
