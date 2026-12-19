@@ -120,6 +120,17 @@
     margin-top: 8px; font: inherit; font-size: 16px; cursor: pointer; padding: 11px 26px; border-radius: 8px;
     color: var(--wood); background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border: 0; font-weight: 600;
   }
+  #overlay[hidden] { display: none; }
+  .header-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  #stop-btn {
+    font: inherit; font-size: 13px; cursor: pointer; padding: 6px 14px; border-radius: 6px;
+    color: var(--cream); background: var(--wood); border: 1px solid var(--edge);
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  #stop-btn::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--warn); }
+  #stop-btn:hover { border-color: var(--warn); }
+  #stop-btn:focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 2px; }
+  #stop-btn[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .meter > div, .key { transition: none !important; } }
 </style>
 </head>
@@ -127,7 +138,7 @@
 
 <div id="overlay">
   <div class="panel card">
-    <h2>Lid Harmonium</h2>
+    <h2 id="overlay-title">Lid Harmonium</h2>
     <p>Hold keys to choose notes. Pump air by <b>nudging your laptop lid down</b>, then letting it back up, like the bellows of a real harmonium.</p>
     <p>The webcam in your lid watches how the picture moves to sense the lid. The video stays on this page and is never saved or sent anywhere.</p>
     <p>No webcam? Hold <kbd>Space</kbd> to pump instead.</p>
@@ -137,7 +148,10 @@
 
 <header>
   <h1>Lid <span>Harmonium</span></h1>
-  <div class="hint">Keys <kbd>A</kbd>–<kbd>'</kbd> play · nudge lid down to pump · <kbd>Space</kbd> pumps too · <kbd>Z</kbd>/<kbd>X</kbd> octave</div>
+  <div class="header-right">
+    <div class="hint">Keys <kbd>A</kbd>–<kbd>'</kbd> play · nudge lid down to pump · <kbd>Space</kbd> pumps too · <kbd>Z</kbd>/<kbd>X</kbd> octave</div>
+    <button id="stop-btn" hidden title="Stops the sound and turns the webcam off">Stop &amp; turn off camera</button>
+  </div>
 </header>
 
 <main>
@@ -356,7 +370,7 @@ function releaseVoice(v) {
 }
 
 function noteOn(i) {
-  if (!ctx || state.held.has(i)) return;
+  if (!ctx || !state.running || state.held.has(i)) return;
   state.held.set(i, createVoice(i));
   keyEls[i].classList.add('down');
 }
@@ -371,7 +385,7 @@ function allNotesOff() { [...state.held.keys()].forEach(k => typeof k === 'numbe
 
 function setDrone(on) {
   ['drone-sa', 'drone-pa'].forEach(k => { const v = state.held.get(k); if (v) { releaseVoice(v); state.held.delete(k); } });
-  if (on && ctx) {
+  if (on && ctx && state.running) {
     state.held.set('drone-sa', createVoice(0, -1));
     state.held.set('drone-pa', createVoice(7, -1));
   }
@@ -499,6 +513,7 @@ async function startCamera() {
       const real = cams.find(c => !VIRTUAL_CAM.test(c.label));
       if (real) { track = await openCamera(real.deviceId); id = real.deviceId; $('cam-select').value = id; }
     }
+    if (!state.running) { stopPlaying(); return; }   // Stop was clicked while the camera was opening
     $('cam-off').hidden = true;
     state.camOk = true;
     setCamStatus('Tracking lid movement', false);
@@ -642,12 +657,37 @@ inv.onchange = () => { state.invert = inv.checked; inv.blur(); save(); };
 $('start').onclick = async () => {
   initAudio();
   await ctx.resume();
-  $('overlay').remove();
+  state.running = true;
+  $('overlay').hidden = true;
+  $('stop-btn').hidden = false;
   state.air = 0.7;   // start with some air so the first notes sound right away
   setDrone(state.stops.drone);
   setCamStatus('Starting camera…', false);
   startCamera();
 };
+
+// Stop: silence everything, release the webcam (its light goes off) and show the start screen again
+function stopPlaying() {
+  state.running = false;
+  state.spaceHeld = false;
+  allNotesOff();
+  setDrone(false);
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  $('video').srcObject = null;
+  prevProfile = null;
+  state.camOk = false;
+  $('cam-off').textContent = 'Camera off';
+  $('cam-off').hidden = false;
+  setCamStatus('Camera off', false);
+  $('lid-angle').textContent = '—';
+  if (ctx) setTimeout(() => { if (!state.running) ctx.suspend(); }, 400);   // let notes fade first
+  $('stop-btn').hidden = true;
+  $('overlay-title').textContent = 'Stopped — camera is off';
+  $('start').textContent = 'Start playing again';
+  $('overlay').hidden = false;
+  $('start').focus();
+}
+$('stop-btn').onclick = stopPlaying;
 
 refreshLabels();
 requestAnimationFrame(frame);
