@@ -2,7 +2,7 @@
 
 A harmonium you play with your keyboard and your laptop lid. Nudge the lid down and let it back up to pump the bellows, the same way you pump air on a real harmonium.
 
-Inspired by [gajraj-m/iharmonium](https://github.com/gajraj-m/iharmonium), which reads a MacBook's lid angle sensor. Most Windows laptops don't have a lid angle sensor, so this version uses the **webcam in the lid**: when the lid closes, the camera tilts down and the picture slides up. The page measures that slide between frames to work out how far the lid moved.
+Most Windows laptops don't have a lid angle sensor, so this version uses the **webcam in the lid**: when the lid closes, the camera tilts down and the picture slides up. The page measures that slide between frames to work out how far the lid moved.
 
 There's nothing to install: no Python and no installer. It's one HTML file.
 
