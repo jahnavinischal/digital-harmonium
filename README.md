@@ -2,7 +2,7 @@
 
 A harmonium you play with your keyboard and your laptop lid. Nudge the lid down and let it back up to pump the bellows, the same way you pump air on a real harmonium.
 
-Most Windows laptops don't have a lid angle sensor, so this version uses the **webcam in the lid**: when the lid closes, the camera tilts down and the picture slides up. The page measures that slide between frames to work out how far the lid moved.
+Inspired by [gajraj-m/iharmonium](https://github.com/gajraj-m/iharmonium), which reads a MacBook's lid angle sensor. Most Windows laptops don't have a lid angle sensor, so this version uses the **webcam in the lid**: when the lid closes, the camera tilts down and the picture slides up. The page measures that slide between frames to work out how far the lid moved.
 
 There's nothing to install: no Python and no installer. It's one HTML file.
 
@@ -14,6 +14,8 @@ There's nothing to install: no Python and no installer. It's one HTML file.
 4. Hold a key to choose a note. The bellows start 70% full, so it sounds right away.
 5. To keep the air coming, rock the lid **down a few degrees and back up**, again and again. The open/close bar under the lid picture moves, and the **Bellows** % goes up.
 6. Don't close the lid all the way, or Windows will put the laptop to sleep.
+
+When you're done, click **Stop & turn off camera** at the top right. It silences everything, releases the webcam (its light goes off) and brings back the start screen. Click **Start playing again** to pick up where you left off. Closing the browser tab turns the camera off too.
 
 No air means no sound, just like a real harmonium. When the bellows run low the meter turns orange: keep pumping.
 
@@ -74,7 +76,7 @@ Your settings, including the camera you chose, are saved in the browser. Next ti
 
 ## Privacy
 
-The webcam picture stays on the page. It's only used to measure how the picture moves. Nothing is recorded, saved or sent anywhere.
+The webcam picture stays on the page. It's only used to measure how the picture moves. Nothing is recorded, saved or sent anywhere. The camera is on only between **Start playing** and **Stop & turn off camera**.
 
 ## How it works
 
